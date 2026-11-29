@@ -60,7 +60,6 @@ export function buildRoom(scene) {
   });
   wainscot.map.wrapS = wainscot.map.wrapT = THREE.RepeatWrapping;
   wainscot.map.repeat.set(1.2, 1);
-  const leather = new THREE.MeshStandardMaterial({ color: 0x3a2418, roughness: 0.62, metalness: 0.05 });
   const brass = new THREE.MeshStandardMaterial({ color: 0xb08a4a, roughness: 0.32, metalness: 0.82 });
   const metal = new THREE.MeshStandardMaterial({ color: 0x2c2a28, roughness: 0.42, metalness: 0.72 });
   const paper = new THREE.MeshStandardMaterial({ map: paperTexture(), roughness: 0.92, metalness: 0 });
@@ -110,7 +109,6 @@ export function buildRoom(scene) {
   buildShell();
   buildDesk();
   const screen = buildComputer();
-  buildChair();
   buildProps();
   const painting = buildPainting(root);
   const library = buildLibrary(root);
@@ -290,21 +288,6 @@ export function buildRoom(scene) {
       normal,
       pick: computer,
     };
-  }
-
-  function buildChair() {
-    const chair = new THREE.Group();
-    chair.position.set(-2.15, 0, 0.35);
-    chair.rotation.y = 0.7;
-    root.add(chair);
-    put(chair, new THREE.CylinderGeometry(0.22, 0.22, 0.028, 16), metal, 0, 0.02, 0, { cast: true });
-    put(chair, new THREE.CylinderGeometry(0.032, 0.038, 0.34, 8), metal, 0, 0.2, 0, { cast: true });
-    put(chair, box(0.5, 0.08, 0.48), leather, 0, 0.46, 0, { cast: true, receive: true });
-    put(chair, box(0.48, 0.58, 0.07), leather, 0, 0.86, 0.2, { cast: true });
-    for (const x of [-0.26, 0.26]) {
-      put(chair, box(0.06, 0.16, 0.34), deskMat, x, 0.56, 0.02, { cast: true });
-      put(chair, box(0.07, 0.035, 0.28), leather, x, 0.65, 0.02, { cast: true });
-    }
   }
 
   function buildProps() {
@@ -503,13 +486,6 @@ export function buildRoom(scene) {
     root.add(frame);
     put(frame, box(0.24, 0.3, 0.02), deskMat, 0, 0.16, 0, { cast: true });
     put(frame, new THREE.PlaneGeometry(0.18, 0.24), new THREE.MeshStandardMaterial({ map: photoTexture(), roughness: 0.8 }), 0, 0.16, 0.012);
-
-    const wall = new THREE.Group();
-    wall.position.set(3.34, 1.55, -0.4);
-    wall.rotation.y = -Math.PI / 2;
-    root.add(wall);
-    put(wall, box(0.7, 0.48, 0.03), deskMat, 0, 0, 0);
-    put(wall, new THREE.PlaneGeometry(0.6, 0.38), new THREE.MeshStandardMaterial({ map: photoTexture(), roughness: 0.85 }), 0, 0, 0.02);
   }
 
   function buildPlant(parent, x, y, z, scale) {
@@ -537,6 +513,5 @@ export function buildRoom(scene) {
     put(root, box(0.42, 0.7, 0.5), paint(0x3a3e42, 0.45, 0.55), 2.55, 0.35, 0.55, { cast: true, receive: true });
     put(root, box(0.36, 0.01, 0.46), paint(0x2a2e32, 0.4, 0.4), 2.55, 0.48, 0.55);
     put(root, box(0.36, 0.01, 0.46), paint(0x2a2e32, 0.4, 0.4), 2.55, 0.22, 0.55);
-    put(root, new THREE.CylinderGeometry(0.11, 0.1, 0.28, 10), paint(0x2a2724, 0.6, 0.3), 1.25, 0.14, 0.62, { cast: true });
   }
 }
