@@ -90,6 +90,9 @@ export function buildRoom(scene) {
   const steam = [];
   const colors = new Map();
   const paint = (hex, rough = 0.7, metalness = 0) => cache(colors, `${hex}|${rough}|${metalness}`, () => new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness }));
+  const bookRig = { group: null, mats: [], hover: 0, target: 0 };
+  const bookWarm = new THREE.Color(0xfff3df);
+  let bookPick = null;
 
   function put(parent, geo, mat, x, y, z, opt = {}) {
     const mesh = new THREE.Mesh(geo, mat);
@@ -115,7 +118,11 @@ export function buildRoom(scene) {
     screen,
     shade,
     anchors,
-    update(time) {
+    books: { pick: bookPick },
+    setBookHover(on) {
+      bookRig.target = on ? 1 : 0;
+    },
+    update(time, dt = 0.016) {
       for (let i = 0; i < steam.length; i += 1) {
         const wisp = steam[i];
         const t = (time * wisp.speed + wisp.phase) % 1;
@@ -128,6 +135,28 @@ export function buildRoom(scene) {
         const s = 0.62 + t * 0.95;
         wisp.mesh.scale.set(s, s * (1.15 + t * 0.35), 1);
         wisp.mat.opacity = fade * 0.42;
+      }
+      if (!bookRig.group) return;
+      if (bookRig.target === 0 && bookRig.hover < 0.004) {
+        if (bookRig.hover !== 0) {
+          bookRig.hover = 0;
+          bookRig.group.position.y = 0;
+          for (let i = 0; i < bookRig.mats.length; i += 1) {
+            const mat = bookRig.mats[i];
+            mat.emissiveIntensity = 0;
+            mat.color.copy(mat.userData.base);
+          }
+        }
+        return;
+      }
+      const k = 1 - Math.exp(-9 * dt);
+      bookRig.hover += (bookRig.target - bookRig.hover) * k;
+      const h = bookRig.hover;
+      bookRig.group.position.y = h * 0.02;
+      for (let i = 0; i < bookRig.mats.length; i += 1) {
+        const mat = bookRig.mats[i];
+        mat.emissiveIntensity = h * 0.05;
+        mat.color.copy(mat.userData.base).lerp(bookWarm, h * 0.05);
       }
     },
   };
@@ -347,7 +376,25 @@ export function buildRoom(scene) {
     put(g, box(0.16, 0.14, 0.004), paper, 0, 0.2, -0.07, { cast: true });
   }
 
+  function bookCover(color) {
+    const mat = new THREE.MeshStandardMaterial({
+      color,
+      roughness: 0.74,
+      metalness: 0,
+      emissive: 0xffe6bf,
+      emissiveIntensity: 0,
+    });
+    mat.userData.base = new THREE.Color(color);
+    bookRig.mats.push(mat);
+    return mat;
+  }
+
   function buildBooks() {
+    const group = new THREE.Group();
+    group.name = 'books';
+    root.add(group);
+    bookRig.group = group;
+
     const stack = [
       [0.22, 0.035, 0.16, 0x6e2a2a],
       [0.2, 0.03, 0.15, 0x1e3a34],
@@ -357,11 +404,26 @@ export function buildRoom(scene) {
     let y = SURFACE;
     stack.forEach(([w, h, d, color], i) => {
       y += h / 2;
-      put(root, box(w, h, d), paint(color, 0.74), -0.5 + i * 0.004, y, 0.2, { rot: [0, -0.08 + i * 0.03, 0], cast: true, receive: true });
+      put(group, box(w, h, d), bookCover(color), -0.5 + i * 0.004, y, 0.2, { rot: [0, -0.08 + i * 0.03, 0], cast: true, receive: true });
       y += h / 2;
     });
-    put(root, box(0.16, 0.22, 0.03), paint(0x7a3e2e, 0.7), -0.34, SURFACE + 0.12, 0.22, { rot: [0, 0.4, 0.18], cast: true });
-    put(root, box(0.15, 0.2, 0.028), paint(0x2c4034, 0.7), -0.3, SURFACE + 0.11, 0.26, { rot: [0, 0.2, -0.12], cast: true });
+    put(group, box(0.16, 0.22, 0.03), bookCover(0x7a3e2e), -0.34, SURFACE + 0.12, 0.22, { rot: [0, 0.4, 0.18], cast: true });
+    put(group, box(0.15, 0.2, 0.028), bookCover(0x2c4034), -0.3, SURFACE + 0.11, 0.26, { rot: [0, 0.2, -0.12], cast: true });
+
+    group.updateWorldMatrix(true, true);
+    const bounds = new THREE.Box3().setFromObject(group);
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    bounds.getSize(size);
+    bounds.getCenter(center);
+    const pick = new THREE.Mesh(
+      new THREE.BoxGeometry(size.x + 0.07, size.y + 0.04, size.z + 0.07),
+      new THREE.MeshBasicMaterial({ visible: false }),
+    );
+    pick.name = 'books-pick';
+    pick.position.copy(center);
+    group.add(pick);
+    bookPick = pick;
   }
 
   function buildPapers() {

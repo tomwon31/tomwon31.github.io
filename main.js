@@ -6,6 +6,7 @@ import { createAtmosphere } from './scene/atmosphere.js';
 import { HOME_FOV, createRig, screenFit } from './scene/camera.js';
 import { createWeatherFeed, readDebug, weatherLine } from './scene/weather.js';
 import { createTerminal } from './terminal/terminal.js';
+import { createNotebook } from './notebook/notebook.js';
 
 const boot = document.getElementById('boot');
 const chip = document.getElementById('wx');
@@ -59,6 +60,7 @@ term.setLive(false);
 scene.add(cssObject);
 
 const rig = createRig(camera, room.screen, { reduced });
+const notebook = createNotebook();
 const raycaster = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const pointer = { x: 0, y: 0, over: false };
@@ -107,16 +109,30 @@ function paintChip(night) {
   chip.title = preview ? '预览天气' : '纽约当下天气';
 }
 
-function overComputer(x, y) {
+function aim(x, y) {
   ndc.x = (x / window.innerWidth) * 2 - 1;
   ndc.y = -(y / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(ndc, camera);
+}
+
+function overComputer(x, y) {
+  aim(x, y);
   return raycaster.intersectObject(room.screen.pick, true).length > 0;
+}
+
+function overBooks(x, y) {
+  aim(x, y);
+  return raycaster.intersectObject(room.books.pick, false).length > 0;
 }
 
 back.addEventListener('click', () => rig.goRoom());
 window.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') rig.goRoom();
+  if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229) return;
+  if (notebook.isOpen()) {
+    notebook.close();
+    return;
+  }
+  rig.goRoom();
 });
 window.addEventListener('resize', resize);
 
@@ -145,13 +161,18 @@ function endPointer(event) {
   const moved = drag.moved;
   drag = null;
   rig.setDragging(false);
-  if (!moved && rig.mode === 'room' && overComputer(event.clientX, event.clientY)) rig.goScreen();
+  if (!moved && rig.mode === 'room' && !notebook.isOpen()) {
+    if (overComputer(event.clientX, event.clientY)) rig.goScreen();
+    else if (overBooks(event.clientX, event.clientY)) notebook.open();
+  }
 }
 renderer.domElement.addEventListener('pointerup', endPointer);
 renderer.domElement.addEventListener('pointercancel', endPointer);
 renderer.domElement.addEventListener('pointerleave', () => {
   pointer.over = false;
   renderer.domElement.style.cursor = '';
+  document.body.dataset.hot = '';
+  room.setBookHover(false);
 });
 
 resize();
@@ -190,7 +211,7 @@ function loop(now) {
   });
   city.paintSky(look);
   city.update(dt, { night: look.night, snow: look.snow, time: elapsed });
-  room.update(elapsed);
+  room.update(elapsed, dt);
   rig.update(dt, elapsed);
   if (rig.mode !== lastMode) {
     lastMode = rig.mode;
@@ -198,11 +219,14 @@ function loop(now) {
   }
   paintChip(night);
 
-  if (rig.mode === 'room' && pointer.over && !drag) {
-    renderer.domElement.style.cursor = overComputer(pointer.x, pointer.y) ? 'pointer' : '';
-  } else if (rig.mode !== 'room') {
-    renderer.domElement.style.cursor = '';
+  let hot = '';
+  if (!notebook.isOpen() && rig.mode === 'room' && pointer.over && !drag) {
+    if (overComputer(pointer.x, pointer.y)) hot = 'screen';
+    else if (overBooks(pointer.x, pointer.y)) hot = 'books';
   }
+  renderer.domElement.style.cursor = hot ? 'pointer' : '';
+  document.body.dataset.hot = hot;
+  room.setBookHover(hot === 'books');
 
   renderer.render(scene, camera);
   cssRenderer.render(scene, camera);
