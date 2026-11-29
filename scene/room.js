@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { LAYOUT } from './layout.js';
+import { buildPainting } from './painting.js';
+import { buildLibrary } from './bookcase.js';
+import { buildFireplace } from './fireplace.js';
 import {
   woodTexture,
   rugTexture,
@@ -109,6 +112,9 @@ export function buildRoom(scene) {
   const screen = buildComputer();
   buildChair();
   buildProps();
+  const painting = buildPainting(root);
+  const library = buildLibrary(root);
+  const hearth = buildFireplace(root);
 
   root.updateWorldMatrix(true, true);
   anchors.glowPos.copy(screen.position).addScaledVector(screen.normal, 0.08);
@@ -119,6 +125,9 @@ export function buildRoom(scene) {
     shade,
     anchors,
     books: { pick: bookPick },
+    painting,
+    library,
+    hearth,
     setBookHover(on) {
       bookRig.target = on ? 1 : 0;
     },
@@ -136,6 +145,8 @@ export function buildRoom(scene) {
         wisp.mesh.scale.set(s, s * (1.15 + t * 0.35), 1);
         wisp.mat.opacity = fade * 0.42;
       }
+      library.update(dt);
+      hearth.update(time, dt);
       if (!bookRig.group) return;
       if (bookRig.target === 0 && bookRig.hover < 0.004) {
         if (bookRig.hover !== 0) {
@@ -305,7 +316,6 @@ export function buildRoom(scene) {
     buildPhone();
     buildFrames();
     buildPlant(root, 2.15, LAYOUT.window.y0 + 0.07, LAYOUT.window.z + 0.2, 1);
-    buildBookcase();
     buildCabinet();
   }
 
@@ -521,24 +531,6 @@ export function buildRoom(scene) {
       blade.rotation.z = rot[2];
       blade.rotation.x = rot[1];
     });
-  }
-
-  function buildBookcase() {
-    const g = new THREE.Group();
-    g.position.set(-3.28, 0, -0.35);
-    root.add(g);
-    put(g, box(0.34, 1.45, 1.35), deskMat, 0, 0.74, 0, { cast: true, receive: true });
-    for (const y of [0.28, 0.62, 0.96, 1.28]) {
-      put(g, box(0.3, 0.02, 1.28), paint(0x4a301c, 0.6), 0, y, 0);
-    }
-    const spines = [0x6e2a2a, 0x1e3a34, 0x243656, 0xc4a574, 0x3a2418, 0x7a3e2e, 0x2c4034, 0x8d6a3a, 0x4a2c3a, 0x1c1c1c];
-    spines.forEach((color, i) => {
-      const shelf = Math.floor(i / 5);
-      const idx = i % 5;
-      const h = 0.22 + (i % 3) * 0.03;
-      put(g, box(0.22, h, 0.045), paint(color, 0.72), 0.02, [0.28, 0.62, 0.96][shelf] + h / 2 + 0.01, -0.5 + idx * 0.22, { cast: true });
-    });
-    buildPlant(g, 0.02, 1.3, 0.2, 0.7);
   }
 
   function buildCabinet() {

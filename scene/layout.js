@@ -12,4 +12,8 @@ export const LAYOUT = {
     y0: 0.2,
     y1: 2.74,
   },
+  /** Left-wall painting and bookcase, sharing one center so they stack. */
+  libraryZ: -2.18,
+  /** Right-wall hearth, near the window corner. */
+  hearthZ: -2.52,
 };

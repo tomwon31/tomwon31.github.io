@@ -7,6 +7,8 @@ import { HOME_FOV, createRig, screenFit } from './scene/camera.js';
 import { createWeatherFeed, readDebug, weatherLine } from './scene/weather.js';
 import { createTerminal } from './terminal/terminal.js';
 import { createNotebook } from './notebook/notebook.js';
+import { createLibrary } from './library/library.js';
+import { BOOKS } from './data/books.js';
 
 const boot = document.getElementById('boot');
 const chip = document.getElementById('wx');
@@ -59,8 +61,18 @@ const cssObject = new CSS3DObject(term.el);
 term.setLive(false);
 scene.add(cssObject);
 
-const rig = createRig(camera, room.screen, { reduced });
+function returnToDesk() {
+  library.hide();
+  room.library.dismiss();
+  rig.goRoom();
+}
+
+const rig = createRig(camera, room.screen, {
+  reduced,
+  getShelf: () => room.library.pose(window.innerWidth, window.innerHeight, camera.fov),
+});
 const notebook = createNotebook();
+const library = createLibrary({ onClose: returnToDesk });
 const raycaster = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const pointer = { x: 0, y: 0, over: false };
@@ -93,11 +105,13 @@ function resize() {
 }
 
 function syncMode(mode) {
-  const approaching = mode === 'to-screen' || mode === 'screen';
-  document.body.classList.toggle('approaching', approaching);
+  const screenish = mode === 'to-screen' || mode === 'screen';
+  const shelfish = mode === 'to-shelf' || mode === 'shelf';
+  document.body.classList.toggle('approaching', screenish);
   document.body.classList.toggle('in-screen', mode === 'screen');
+  document.body.classList.toggle('in-shelf', shelfish);
   document.body.dataset.mode = mode;
-  back.hidden = !approaching;
+  back.hidden = !(screenish || shelfish || mode === 'hold' || library.isOpen());
   term.setLive(mode === 'screen');
 }
 
@@ -125,9 +139,25 @@ function overBooks(x, y) {
   return raycaster.intersectObject(room.books.pick, false).length > 0;
 }
 
-back.addEventListener('click', () => rig.goRoom());
+function overLibrary(x, y) {
+  aim(x, y);
+  return raycaster.intersectObject(room.library.pick, false).length > 0;
+}
+
+function spineAt(x, y) {
+  aim(x, y);
+  const hits = raycaster.intersectObjects(room.library.spines, false);
+  return hits[0]?.object || null;
+}
+
+back.addEventListener('click', () => returnToDesk());
 window.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229) return;
+  if (document.fullscreenElement) return;
+  if (library.isOpen()) {
+    returnToDesk();
+    return;
+  }
   if (notebook.isOpen()) {
     notebook.close();
     return;
@@ -138,9 +168,10 @@ window.addEventListener('resize', resize);
 
 renderer.domElement.addEventListener('contextmenu', (event) => event.preventDefault());
 renderer.domElement.addEventListener('pointerdown', (event) => {
-  if (rig.mode !== 'room') return;
+  if (rig.mode !== 'room' && rig.mode !== 'shelf') return;
+  if (library.isOpen() || notebook.isOpen()) return;
   drag = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
-  rig.setDragging(true);
+  rig.setDragging(rig.mode === 'room');
   renderer.domElement.setPointerCapture(event.pointerId);
 });
 renderer.domElement.addEventListener('pointermove', (event) => {
@@ -161,9 +192,20 @@ function endPointer(event) {
   const moved = drag.moved;
   drag = null;
   rig.setDragging(false);
-  if (!moved && rig.mode === 'room' && !notebook.isOpen()) {
-    if (overComputer(event.clientX, event.clientY)) rig.goScreen();
-    else if (overBooks(event.clientX, event.clientY)) notebook.open();
+  if (!moved && !notebook.isOpen() && !library.isOpen()) {
+    if (rig.mode === 'room') {
+      if (overComputer(event.clientX, event.clientY)) rig.goScreen();
+      else if (overBooks(event.clientX, event.clientY)) notebook.open();
+      else if (overLibrary(event.clientX, event.clientY)) rig.goShelf();
+    } else if (rig.mode === 'shelf') {
+      const spine = spineAt(event.clientX, event.clientY);
+      if (spine) {
+        const book = spine.userData.book;
+        room.library.present(book.id);
+        library.open(book);
+        syncMode(rig.mode);
+      }
+    }
   }
 }
 renderer.domElement.addEventListener('pointerup', endPointer);
@@ -173,14 +215,37 @@ renderer.domElement.addEventListener('pointerleave', () => {
   renderer.domElement.style.cursor = '';
   document.body.dataset.hot = '';
   room.setBookHover(false);
+  room.library.setHover(false);
+  room.library.hoverSpine(null);
 });
 
 resize();
 syncMode(rig.mode);
-if (debug.view === 'screen') {
-  rig.jumpScreen();
-  syncMode(rig.mode);
+if (debug.view === 'screen') rig.jumpScreen();
+else if (debug.view === 'shelf') rig.jumpShelf();
+else if (debug.view === 'left') {
+  const spot = room.painting.anchor.center;
+  rig.hold(
+    new THREE.Vector3(spot.x + 4.9, 1.4, spot.z + 1.55),
+    new THREE.Vector3(spot.x + 0.12, 1.36, spot.z - 0.55),
+  );
+} else if (debug.view === 'fire') {
+  const spot = room.hearth.anchor.center;
+  rig.hold(
+    new THREE.Vector3(spot.x - 2.85, 1.12, spot.z + 1.25),
+    new THREE.Vector3(spot.x + 0.15, 0.78, spot.z - 0.42),
+  );
 }
+const openId = new URLSearchParams(window.location.search).get('book');
+if (openId) {
+  const book = BOOKS.find((item) => item.id === openId);
+  if (book) {
+    if (rig.mode !== 'shelf') rig.jumpShelf();
+    room.library.present(book.id);
+    library.open(book);
+  }
+}
+syncMode(rig.mode);
 
 const FRAME = 1000 / 30;
 let last = performance.now();
@@ -220,13 +285,22 @@ function loop(now) {
   paintChip(night);
 
   let hot = '';
-  if (!notebook.isOpen() && rig.mode === 'room' && pointer.over && !drag) {
-    if (overComputer(pointer.x, pointer.y)) hot = 'screen';
-    else if (overBooks(pointer.x, pointer.y)) hot = 'books';
+  let spine = null;
+  if (!notebook.isOpen() && !library.isOpen() && pointer.over && !drag) {
+    if (rig.mode === 'room') {
+      if (overComputer(pointer.x, pointer.y)) hot = 'screen';
+      else if (overBooks(pointer.x, pointer.y)) hot = 'books';
+      else if (overLibrary(pointer.x, pointer.y)) hot = 'library';
+    } else if (rig.mode === 'shelf') {
+      spine = spineAt(pointer.x, pointer.y);
+      if (spine) hot = 'spine';
+    }
   }
   renderer.domElement.style.cursor = hot ? 'pointer' : '';
   document.body.dataset.hot = hot;
   room.setBookHover(hot === 'books');
+  room.library.setHover(hot === 'library');
+  room.library.hoverSpine(hot === 'spine' ? spine : null);
 
   renderer.render(scene, camera);
   cssRenderer.render(scene, camera);

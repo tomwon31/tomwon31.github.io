@@ -122,7 +122,8 @@ html, body {
 
 body.approaching .grade,
 body.approaching .note,
-body.approaching .hint { opacity: 0; }
+body.approaching .hint,
+body.in-shelf .hint { opacity: 0; }
 
 body.approaching .note { pointer-events: none; }
 
@@ -142,7 +143,12 @@ body.approaching .note { pointer-events: none; }
 #boot.off { opacity: 0; pointer-events: none; }
 
 @media (max-width: 720px) {
-  .hint { display: none; }
+  .hint {
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    max-width: 94vw;
+    text-align: center;
+  }
   .note { width: 112px; }
   .note b { font-size: 14px; }
 }
