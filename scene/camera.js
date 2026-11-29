@@ -6,8 +6,8 @@ export const HOME_POS = new THREE.Vector3(0.34, 1.36, 1.78);
 export const HOME_TARGET = new THREE.Vector3(0.0, 0.84, -2.9);
 export const HOME_FOV = 36;
 
-const YAW_LIM = 0.2;
-const PITCH_LIM = 0.085;
+const YAW_LIM = 1.15;
+const PITCH_LIM = 0.42;
 const UP = new THREE.Vector3(0, 1, 0);
 
 export function screenFit(camera, screen, vw, vh, fill = SCREEN_FILL) {
@@ -33,7 +33,7 @@ function ease(t) {
   return t < 0.5 ? 4 * t * t * t : 1 - ((-2 * t + 2) ** 3) / 2;
 }
 
-export function createRig(camera, screen, { reduced = false } = {}) {
+export function createRig(camera, screen, { reduced = false, getShelf = () => null } = {}) {
   const baseForward = HOME_TARGET.clone().sub(HOME_POS).normalize();
   const look = HOME_TARGET.clone();
   const fromPos = new THREE.Vector3();
@@ -120,6 +120,31 @@ export function createRig(camera, screen, { reduced = false } = {}) {
       camera.lookAt(look);
       mode = 'screen';
     },
+    goShelf() {
+      if (mode === 'screen' || mode === 'to-screen' || mode === 'shelf' || mode === 'to-shelf') return;
+      const dest = getShelf();
+      if (!dest) return;
+      fromPos.copy(camera.position);
+      fromLook.copy(look);
+      toPos.copy(dest.pos);
+      toLook.copy(dest.target);
+      flyT = 0;
+      mode = 'to-shelf';
+    },
+    jumpShelf() {
+      const dest = getShelf();
+      if (!dest) return;
+      camera.position.copy(dest.pos);
+      look.copy(dest.target);
+      camera.lookAt(look);
+      mode = 'shelf';
+    },
+    hold(pos, target) {
+      camera.position.copy(pos);
+      look.copy(target);
+      camera.lookAt(look);
+      mode = 'hold';
+    },
     resize() {
       if (mode === 'screen') {
         const fit = screenPose();
@@ -130,6 +155,16 @@ export function createRig(camera, screen, { reduced = false } = {}) {
         const fit = screenPose();
         toPos.copy(fit.pos);
         toLook.copy(fit.target);
+      } else if (mode === 'shelf' || mode === 'to-shelf') {
+        const dest = getShelf();
+        if (!dest) return;
+        toPos.copy(dest.pos);
+        toLook.copy(dest.target);
+        if (mode === 'shelf') {
+          camera.position.copy(dest.pos);
+          look.copy(dest.target);
+          camera.lookAt(look);
+        }
       }
     },
     update(dt, time) {
@@ -148,6 +183,16 @@ export function createRig(camera, screen, { reduced = false } = {}) {
         camera.lookAt(look);
         return;
       }
+      if (mode === 'hold') return;
+      if (mode === 'shelf') {
+        const dest = getShelf();
+        if (dest) {
+          camera.position.copy(dest.pos);
+          look.copy(dest.target);
+          camera.lookAt(look);
+        }
+        return;
+      }
       flyT += dt;
       const u = ease(Math.min(1, flyT / flyDur));
       camera.position.lerpVectors(fromPos, toPos, u);
@@ -157,7 +202,9 @@ export function createRig(camera, screen, { reduced = false } = {}) {
         camera.position.copy(toPos);
         look.copy(toLook);
         camera.lookAt(look);
-        mode = mode === 'to-screen' ? 'screen' : 'room';
+        if (mode === 'to-screen') mode = 'screen';
+        else if (mode === 'to-shelf') mode = 'shelf';
+        else mode = 'room';
       }
     },
   };

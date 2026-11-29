@@ -18,7 +18,7 @@ export function readDebug(search) {
   return {
     weather: KINDS.includes(weather) ? weather : null,
     time: time === 'night' || time === 'day' ? time : null,
-    view: view === 'screen' ? 'screen' : null,
+    view: view === 'screen' || view === 'shelf' || view === 'left' || view === 'fire' ? view : null,
   };
 }
 
