@@ -113,6 +113,7 @@ export function buildRoom(scene) {
   const painting = buildPainting(root);
   const library = buildLibrary(root);
   const hearth = buildFireplace(root);
+  const sconce = buildSconce(root);
 
   root.updateWorldMatrix(true, true);
   anchors.glowPos.copy(screen.position).addScaledVector(screen.normal, 0.08);
@@ -126,6 +127,7 @@ export function buildRoom(scene) {
     painting,
     library,
     hearth,
+    sconce,
     setBookHover(on) {
       bookRig.target = on ? 1 : 0;
     },
@@ -507,6 +509,65 @@ export function buildRoom(scene) {
       blade.rotation.z = rot[2];
       blade.rotation.x = rot[1];
     });
+  }
+
+  function buildSconce(parent) {
+    const g = new THREE.Group();
+    g.name = 'sconce';
+    g.position.set(-LAYOUT.roomX + 0.09, 1.68, LAYOUT.libraryZ + 0.78);
+    parent.add(g);
+
+    const metal = new THREE.MeshStandardMaterial({ color: 0x2c2824, roughness: 0.42, metalness: 0.7 });
+    const bulbMat = new THREE.MeshStandardMaterial({
+      color: 0xffe2b8,
+      emissive: 0xffb060,
+      emissiveIntensity: 0.02,
+      roughness: 0.4,
+    });
+    put(g, new THREE.BoxGeometry(0.018, 0.14, 0.08), metal, 0.01, 0, 0);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.34, 6), metal);
+    arm.rotation.z = Math.PI / 2;
+    arm.position.set(0.18, -0.02, 0);
+    g.add(arm);
+    const shade = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.06, 7, 1, true), metal);
+    shade.rotation.z = -Math.PI / 2.05;
+    shade.position.set(0.36, -0.045, 0);
+    g.add(shade);
+    const bulb = put(g, new THREE.SphereGeometry(0.013, 8, 6), bulbMat, 0.38, -0.05, 0);
+
+    const glowCanvas = document.createElement('canvas');
+    glowCanvas.width = 128;
+    glowCanvas.height = 160;
+    const ctx = glowCanvas.getContext('2d');
+    const wash = ctx.createRadialGradient(64, 70, 6, 64, 78, 74);
+    wash.addColorStop(0, 'rgba(255, 196, 130, 0.55)');
+    wash.addColorStop(0.45, 'rgba(255, 170, 100, 0.16)');
+    wash.addColorStop(1, 'rgba(255, 160, 90, 0)');
+    ctx.fillStyle = wash;
+    ctx.fillRect(0, 0, 128, 160);
+    const glowMap = new THREE.CanvasTexture(glowCanvas);
+    glowMap.colorSpace = THREE.SRGBColorSpace;
+    const glow = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.46, 0.58),
+      new THREE.MeshBasicMaterial({
+        map: glowMap,
+        transparent: true,
+        depthWrite: false,
+        opacity: 0,
+        toneMapped: true,
+        color: 0xffc48a,
+      }),
+    );
+    glow.rotation.y = Math.PI / 2;
+    glow.position.set(0.02, -0.08, 0);
+    glow.renderOrder = 1;
+    g.add(glow);
+
+    const light = new THREE.PointLight(0xffb56a, 0, 3.1, 2);
+    light.position.set(0.46, -0.12, 0);
+    g.add(light);
+
+    return { light, bulb, glow };
   }
 
   function buildCabinet() {

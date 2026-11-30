@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { LAYOUT } from './layout.js';
 import { facadeNight, facadeTime } from './facade.js';
-import { streakTexture, flakeTexture } from './textures.js';
+import { streakTexture, flakeTexture, mistTexture } from './textures.js';
 
 const WIN = LAYOUT.window;
 
@@ -168,30 +168,32 @@ const GLASS_FRAG = `
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
   }
   float streaks(vec2 uv, float scale) {
-    vec2 p = uv * vec2(scale, scale * 0.22);
+    vec2 p = uv * vec2(scale, scale * 0.16);
+    p.x += uv.y * 0.35;
     float col = floor(p.x);
     float n = hash(vec2(col, scale));
-    float y = fract(p.y - uTime * (0.28 + n * 0.7) + n * 8.0);
+    float y = fract(p.y - uTime * (0.16 + n * 0.55) + n * 6.0);
     float x = fract(p.x);
-    float band = smoothstep(0.16, 0.0, abs(x - 0.5)) * smoothstep(0.0, 0.02, y) * smoothstep(0.5, 0.05, y);
-    return band * step(0.28, n);
+    float len = 0.18 + n * 0.55;
+    float band = smoothstep(0.07, 0.0, abs(x - 0.5)) * smoothstep(0.0, 0.04, y) * smoothstep(len, len * 0.35, y);
+    return band * step(0.42, n) * (0.35 + n * 0.4);
   }
   void main() {
-    float rain = streaks(vUv, 42.0) + streaks(vUv + 3.7, 78.0) * 0.65;
-    vec2 duv = vUv * vec2(16.0, 10.0);
+    float rain = streaks(vUv, 56.0) + streaks(vUv + 1.7, 92.0) * 0.55;
+    vec2 duv = vUv * vec2(18.0, 12.0);
     vec2 id = floor(duv);
     vec2 gv = fract(duv) - 0.5;
     float n = hash(id);
-    vec2 c = vec2(hash(id + 2.0) - 0.5, hash(id + 5.0) - 0.5) * 0.65;
-    float drop = smoothstep(0.07, 0.0, length(gv - c)) * step(0.8, n);
-    float drip = smoothstep(0.03, 0.0, abs(gv.x - c.x)) * smoothstep(0.05, -0.55, gv.y - c.y) * step(0.84, n);
+    vec2 c = vec2(hash(id + 2.0) - 0.5, hash(id + 5.0) - 0.5) * 0.55;
+    float drop = smoothstep(0.045, 0.0, length(gv - c)) * step(0.86, n);
+    float run = smoothstep(0.012, 0.0, abs(gv.x - c.x)) * smoothstep(0.02, -0.7, gv.y - c.y) * step(0.9, n);
     vec2 suv = vUv * vec2(22.0, 14.0);
     vec2 sid = floor(suv);
     float sn = hash(sid + 9.0);
     float flake = smoothstep(0.16, 0.02, length(fract(suv + vec2(uTime * 0.02, uTime * 0.05)) - 0.5)) * step(0.62, sn);
-    float alpha = (rain * 0.62 + drop * 0.25 + drip * 0.22) * uRain + flake * 0.4 * uSnow;
-    vec3 col = mix(vec3(0.78, 0.82, 0.86), vec3(0.96, 0.97, 0.98), drop + flake);
-    gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.62));
+    float alpha = (rain * 0.34 + drop * 0.16 + run * 0.14) * uRain + flake * 0.4 * uSnow;
+    vec3 col = mix(vec3(0.72, 0.77, 0.82), vec3(0.9, 0.93, 0.95), drop + flake);
+    gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.38));
   }
 `;
 
@@ -251,9 +253,19 @@ export function createAtmosphere(scene, renderer, room) {
     map: streakTexture(),
     transparent: true,
     depthWrite: false,
-    opacity: 0.8,
-    fog: false,
-    color: 0xd5dee6,
+    opacity: 0.55,
+    fog: true,
+    side: THREE.DoubleSide,
+    color: 0xb7c4ce,
+  });
+  const mistMat = new THREE.MeshBasicMaterial({
+    map: mistTexture(),
+    transparent: true,
+    depthWrite: false,
+    opacity: 0,
+    fog: true,
+    side: THREE.DoubleSide,
+    color: 0xc5ced4,
   });
   const snowMat = new THREE.MeshBasicMaterial({
     map: flakeTexture(),
@@ -263,14 +275,38 @@ export function createAtmosphere(scene, renderer, room) {
     fog: false,
     color: 0xf7fbff,
   });
-  const rain = field(170, new THREE.PlaneGeometry(0.012, 0.85), rainMat, () => ({
-    x: Math.random() * 30 - 15,
-    y: Math.random() * 14 - 2,
-    z: -4.8 - Math.random() * 28,
-    vy: 8 + Math.random() * 6,
-    sy: 0.7 + Math.random() * 1.1,
-    ry: (Math.random() - 0.5) * 0.5,
+  const RAIN_LAYERS = [
+    { z: -5.6, span: 3.2, spread: 14, vy: 13, len: 1.15, shade: 0.72 },
+    { z: -11, span: 7, spread: 22, vy: 9, len: 0.85, shade: 0.42 },
+    { z: -20, span: 12, spread: 30, vy: 6.2, len: 0.55, shade: 0.22 },
+  ];
+  const rain = field(210, new THREE.PlaneGeometry(0.0045, 0.38), rainMat, (i) => {
+    const layer = RAIN_LAYERS[i % 3];
+    const n = Math.random();
+    return {
+      x: (Math.random() - 0.5) * layer.spread,
+      y: Math.random() * 16 - 3,
+      z: layer.z - Math.random() * layer.span,
+      vy: layer.vy * (0.82 + Math.random() * 0.36),
+      vx: 0.55 + n * 0.7,
+      sx: 0.7 + Math.random() * 0.5,
+      sy: layer.len * (0.45 + Math.random() * 1.15),
+      ry: (Math.random() - 0.5) * 0.2,
+      rz: -0.18 - n * 0.2,
+      layer,
+    };
+  });
+  const mist = field(4, new THREE.PlaneGeometry(14, 7), mistMat, (i) => ({
+    x: (i - 1.5) * 3.2,
+    y: 2 + (i % 2) * 3,
+    z: -8 - i * 4.5,
+    phase: i * 1.7,
   }));
+  rain.parts.forEach((part, index) => {
+    const tone = part.layer.shade * (0.72 + (index % 5) * 0.06);
+    rain.mesh.setColorAt(index, new THREE.Color(tone, tone, tone));
+  });
+  if (rain.mesh.instanceColor) rain.mesh.instanceColor.needsUpdate = true;
   const snow = field(130, new THREE.PlaneGeometry(0.07, 0.07), snowMat, () => ({
     x: Math.random() * 32 - 16,
     y: Math.random() * 14 - 2,
@@ -280,8 +316,9 @@ export function createAtmosphere(scene, renderer, room) {
     s: 0.6 + Math.random() * 1.1,
   }));
   rain.mesh.renderOrder = 3;
+  mist.mesh.renderOrder = 2;
   snow.mesh.renderOrder = 3;
-  scene.add(rain.mesh, snow.mesh);
+  scene.add(rain.mesh, mist.mesh, snow.mesh);
 
   const current = makeLook();
   const target = makeLook();
@@ -295,7 +332,7 @@ export function createAtmosphere(scene, renderer, room) {
     group.parts.forEach((part, index) => step(part));
     group.parts.forEach((part, index) => {
       dummy.position.set(part.x, part.y, part.z);
-      dummy.rotation.set(0, part.ry || 0, 0);
+      dummy.rotation.set(part.rx || 0, part.ry || 0, part.rz || 0);
       dummy.scale.set(part.sx || part.s || 1, part.sy || part.s || 1, 1);
       dummy.updateMatrix();
       group.mesh.setMatrixAt(index, dummy.matrix);
@@ -327,6 +364,12 @@ export function createAtmosphere(scene, renderer, room) {
       spot.intensity = current.spot;
       screenLight.intensity = current.screen;
       room.shade.emissiveIntensity = current.shade;
+      if (room.sconce) {
+        const on = THREE.MathUtils.smoothstep(current.night, 0.4, 0.9);
+        room.sconce.light.intensity = on * 1.85;
+        room.sconce.bulb.material.emissiveIntensity = 0.02 + on * 0.55;
+        room.sconce.glow.material.opacity = on * 0.08;
+      }
       renderer.toneMappingExposure = current.exposure;
       facadeNight.value = current.night;
       facadeTime.value = clock;
@@ -334,15 +377,20 @@ export function createAtmosphere(scene, renderer, room) {
       glassMat.uniforms.uRain.value = current.rain;
       glassMat.uniforms.uSnow.value = current.snow;
       glass.visible = current.rain > 0.03 || current.snow > 0.03;
-      rainMat.opacity = 0.25 + current.rain * 0.6;
+      rainMat.opacity = 0.12 + current.rain * 0.42;
+      mistMat.opacity = current.rain * 0.22;
       snowMat.opacity = 0.35 + current.snow * 0.55;
 
       syncField(rain, current.rain, (part) => {
         part.y -= part.vy * dt;
+        part.x += part.vx * dt;
         if (part.y < -4) {
-          part.y = 10;
-          part.x = Math.random() * 30 - 15;
+          part.y = 11 + Math.random() * 2;
+          part.x = (Math.random() - 0.5) * part.layer.spread;
         }
+      });
+      syncField(mist, current.rain, (part) => {
+        part.x += Math.sin(clock * 0.15 + part.phase) * 0.15 * dt;
       });
       syncField(snow, current.snow, (part) => {
         part.y -= part.vy * dt;
