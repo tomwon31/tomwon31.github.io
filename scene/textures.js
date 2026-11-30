@@ -218,16 +218,35 @@ export function laneTexture() {
 
 export function streakTexture() {
   const c = document.createElement('canvas');
-  c.width = 32;
+  c.width = 16;
   c.height = 128;
   const g = c.getContext('2d');
   const grd = g.createLinearGradient(0, 0, 0, 128);
-  grd.addColorStop(0, 'rgba(255,255,255,0)');
-  grd.addColorStop(0.25, 'rgba(226,234,238,0.15)');
-  grd.addColorStop(0.55, 'rgba(236,242,246,0.85)');
-  grd.addColorStop(1, 'rgba(255,255,255,0)');
+  grd.addColorStop(0, 'rgba(210,220,228,0)');
+  grd.addColorStop(0.18, 'rgba(206,216,224,0.05)');
+  grd.addColorStop(0.5, 'rgba(214,222,228,0.42)');
+  grd.addColorStop(0.84, 'rgba(206,216,224,0.08)');
+  grd.addColorStop(1, 'rgba(210,220,228,0)');
   g.fillStyle = grd;
-  g.fillRect(14, 0, 4, 128);
+  g.fillRect(7, 0, 2, 128);
+  g.globalAlpha = 0.35;
+  g.fillRect(6, 8, 1, 112);
+  g.fillRect(9, 8, 1, 112);
+  g.globalAlpha = 1;
+  return finish(c);
+}
+
+export function mistTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const g = c.getContext('2d');
+  const r = g.createRadialGradient(64, 78, 6, 64, 64, 66);
+  r.addColorStop(0, 'rgba(176,186,194,0.28)');
+  r.addColorStop(0.5, 'rgba(168,178,186,0.1)');
+  r.addColorStop(1, 'rgba(168,178,186,0)');
+  g.fillStyle = r;
+  g.fillRect(0, 0, 128, 128);
   return finish(c);
 }
 
