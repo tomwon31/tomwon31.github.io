@@ -3,6 +3,7 @@
  * 情绪温度读 data/sentiment.json，点点读数读 data/dian_manual.json（可以没有）；
  * 利率、通胀、就业、汇率、大宗商品仍是示例。
  * 情绪页的数字来自行情，不是小红书帖子。
+ * 乐咕乐股是外链：站点禁止被嵌入，点击在新标签页打开，不切换当前分类。
  */
 
 const RANGES = ['日内', '一周', '一月', '一年'];
@@ -79,6 +80,8 @@ const CATALOG = [
   { id: 'fx', name: '汇率', blurb: '汇率刻度为示例，不含点差。', cards: SAMPLE.fx },
   { id: 'cmd', name: '大宗商品', blurb: '能源与金属的示意价格。', cards: SAMPLE.cmd },
 ];
+
+const LEGU_URL = 'https://legulegu.com/';
 
 let market = { series: {} };
 let sentiment = null;
@@ -420,10 +423,13 @@ export function createTerminal({ onBack }) {
   const dateEl = el.querySelector('[data-date]');
 
   function paintSide() {
-    side.innerHTML = `<div class="kicker">分类</div>${CATALOG.map((cat, i) => {
+    const tabs = CATALOG.map((cat, i) => {
       const on = cat.id === state.cat;
       return `<button type="button" data-cat="${cat.id}" class="${on ? 'on' : ''}" aria-pressed="${on}"><i>${String(i + 1).padStart(2, '0')}</i><span>${cat.name}</span></button>`;
-    }).join('')}`;
+    });
+    const n = String(tabs.length + 1).padStart(2, '0');
+    tabs.push(`<a href="${LEGU_URL}" target="_blank" rel="noopener noreferrer" draggable="false" data-legu><i>${n}</i><span>乐咕乐股 ↗</span></a>`);
+    side.innerHTML = `<div class="kicker">分类</div>${tabs.join('')}`;
   }
 
   function paintMain(resetScroll) {
@@ -530,6 +536,17 @@ export function createTerminal({ onBack }) {
     const back = event.target.closest('[data-back]');
     if (back) {
       onBack?.();
+      return;
+    }
+    const legu = event.target.closest('[data-legu]');
+    if (legu) {
+      // 停在终端里，不让点击冒泡到办公室的拖拽逻辑，也不切换当前分类。
+      // 普通左键用 window.open：三维层有时会吃掉链接的默认跳转。
+      // 修饰键和中键仍交给浏览器，以便「在新标签页打开」。
+      event.stopPropagation();
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+      event.preventDefault();
+      window.open(LEGU_URL, '_blank', 'noopener,noreferrer');
       return;
     }
     const catBtn = event.target.closest('[data-cat]');

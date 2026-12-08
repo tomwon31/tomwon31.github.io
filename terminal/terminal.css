@@ -27,15 +27,18 @@
 
 .term * { box-sizing: border-box; }
 
-.term button {
+.term button,
+.side a {
   font: inherit;
   color: inherit;
   background: none;
   border: 0;
   cursor: pointer;
+  text-decoration: none;
 }
 
-.term button:focus-visible {
+.term button:focus-visible,
+.side a:focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 2px;
 }
@@ -134,7 +137,8 @@
   letter-spacing: 0.18em;
 }
 
-.side button {
+.side button,
+.side a {
   width: 100%;
   display: flex;
   gap: 10px;
@@ -145,9 +149,11 @@
   color: rgba(243, 234, 220, 0.78);
 }
 
-.side button span { line-height: 1.35; }
+.side button span,
+.side a span { line-height: 1.35; }
 
-.side button i {
+.side button i,
+.side a i {
   font-style: normal;
   color: var(--gold);
   font-size: 11px;
@@ -162,7 +168,11 @@
   color: #fff8ee;
 }
 
-.side button:hover { color: #fff8ee; }
+.side a:link,
+.side a:visited { color: rgba(243, 234, 220, 0.78); }
+
+.side button:hover,
+.side a:hover { color: #fff8ee; }
 
 .main {
   flex: 1;
@@ -559,7 +569,8 @@
     padding: 8px;
   }
   .side .kicker { display: none; }
-  .side button { width: auto; white-space: nowrap; border-left: 0; border-bottom: 2px solid transparent; }
+  .side button,
+  .side a { width: auto; white-space: nowrap; border-left: 0; border-bottom: 2px solid transparent; }
   .side button.on { border-bottom-color: var(--gold); }
   .term-top { grid-template-columns: 1fr auto; }
   .mast { display: none; }
