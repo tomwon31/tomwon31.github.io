@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-18T14:17:13Z",
+  "generated": "2026-12-19T00:51:41Z",
   "latest": {
     "date": "2026-12-18",
     "score": 43.4,
@@ -50,8 +50,8 @@
         "name": "外部锚定",
         "mapsTo": "外部锚定",
         "weight": 0.15,
-        "reading": "0.96×60日（12-17）",
-        "score": 35.1,
+        "reading": "0.95×60日",
+        "score": 35.0,
         "source": "上交所",
         "stale": false
       }
