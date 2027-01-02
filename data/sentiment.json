@@ -1,5 +1,5 @@
 {
-  "generated": "2027-01-01T16:01:45Z",
+  "generated": "2027-01-02T02:11:11Z",
   "latest": {
     "date": "2026-12-31",
     "score": 71.6,
@@ -23,7 +23,7 @@
         "reading": "87.0% · 4758涨/711跌 · 成交额1.32万亿",
         "score": 100.0,
         "source": "新浪财经",
-        "stale": false
+        "stale": true
       },
       {
         "id": "limit",
